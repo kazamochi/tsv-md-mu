@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tsv-md-mu — Excelの表をMarkdown表に変換</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; }
+  textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace; }
+  #out { background: #f6f6f6; padding: 1rem; overflow-x: auto; white-space: pre; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: .3rem .6rem; }
+  label { margin-right: 1rem; }
+  button { padding: .4rem 1rem; }
+</style>
+</head>
+<body>
+<h1>tsv-md-mu</h1>
+<p>Excelやスプレッドシートで表をコピーして下に貼ると、GitHubやnoteに貼れるMarkdown表に変換します。入力はこのページの中だけで処理され、どこにも送信されません。</p>
+
+<textarea id="in" rows="8" placeholder="ここに表を貼り付け（タブ区切り／カンマ区切り）"></textarea>
+<p>
+  <label><input type="checkbox" id="header" checked> 1行目を見出しにする</label>
+  <label>寄せ:
+    <select id="align">
+      <option value="left">左</option>
+      <option value="center">中央</option>
+      <option value="right">右</option>
+    </select>
+  </label>
+  <button id="copy" type="button">Markdownをコピー</button>
+  <span id="msg" aria-live="polite"></span>
+</p>
+<h2>Markdown</h2>
+<pre id="out"></pre>
+<h2>プレビュー</h2>
+<div id="preview"></div>
+<p><small>Museで作りました。セル内の改行を含む表（Excelで Alt+Enter したセル）は未対応です。</small></p>
+
+<script src="tsv-md-mu.js"></script>
+<script>
+  var input = document.getElementById("in");
+  var out = document.getElementById("out");
+  var preview = document.getElementById("preview");
+  var msg = document.getElementById("msg");
+
+  input.value = "名前\t値段\t備考\nりんご\t100\t青森\nみかん\t80\t";
+
+  function render() {
+    var opts = {
+      header: document.getElementById("header").checked,
+      align: document.getElementById("align").value
+    };
+    var rows = TsvMdMu.parseTable(input.value);
+    out.textContent = TsvMdMu.toMarkdown(rows, opts);
+    preview.textContent = "";
+    if (rows.length === 0) return;
+    var cols = Math.max.apply(null, rows.map(function (r) { return r.length; }));
+    var table = document.createElement("table");
+    rows.forEach(function (row, i) {
+      var tr = document.createElement("tr");
+      for (var c = 0; c < cols; c++) {
+        var cell = document.createElement(opts.header && i === 0 ? "th" : "td");
+        cell.textContent = (row[c] || "").trim();
+        cell.style.textAlign = opts.align;
+        tr.appendChild(cell);
+      }
+      table.appendChild(tr);
+    });
+    preview.appendChild(table);
+  }
+
+  ["input", "change"].forEach(function (ev) {
+    document.addEventListener(ev, render);
+  });
+  document.getElementById("copy").addEventListener("click", function () {
+    if (!out.textContent) { msg.textContent = "コピーするものがありません"; return; }
+    navigator.clipboard.writeText(out.textContent).then(
+      function () { msg.textContent = "コピーしました"; },
+      function () { msg.textContent = "コピーできませんでした。手動で選択してください"; }
+    );
+  });
+  render();
+</script>
+</body>
+</html>
